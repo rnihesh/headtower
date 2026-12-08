@@ -297,6 +297,7 @@ function UserRow({
             name={user.name}
             ownedNodeCount={nodeCount ?? 0}
             redirectAfterDelete="/users"
+            managedByProvider={user.provider?.trim() === "oidc"}
             className="ml-auto"
           />
         </Td>
@@ -422,6 +423,7 @@ function UserCard({
           name={user.name}
           ownedNodeCount={nodeCount ?? 0}
           redirectAfterDelete="/users"
+          managedByProvider={user.provider?.trim() === "oidc"}
           className="shrink-0"
         />
       )}

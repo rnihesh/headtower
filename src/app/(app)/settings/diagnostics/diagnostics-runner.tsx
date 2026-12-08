@@ -186,7 +186,7 @@ function CheckRow({ check }: { check: DiagnosticCheck }) {
           </span>
         </div>
         <p className="text-xs text-ink-muted">{check.detail}</p>
-        {check.hint && check.status !== "pass" && (
+        {check.hint && (
           <p className="text-xs text-ink-faint">{check.hint}</p>
         )}
       </div>

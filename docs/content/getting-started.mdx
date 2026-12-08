@@ -17,9 +17,27 @@ instance, and an API key it can use to talk to it. Everything else is optional.
 - **Node.js 22.5+** (24 recommended) and **pnpm** if you are running from source - Headtower uses the built-in `node:sqlite`, which needs 22.5 or newer.
 
 <Callout type="info">
-  Generate an API key from your Headscale host with `headscale apikeys create`.
-  Treat it like a password - it grants full control-plane access.
+  Generate an API key from your Headscale host with `headscale apikeys create`
+  (`headscale api keys create -e 90d` on 0.30). Treat it like a password - it
+  grants full control-plane access.
 </Callout>
+
+### Supported Headscale versions
+
+Headtower talks to Headscale's `/api/v1` admin API and supports **Headscale
+0.26 through 0.30**. **Settings → Diagnostics** shows which release it is
+connected to.
+
+- **0.29.x** is the current stable line. Run the latest patch: 0.29.7 was a
+  security release, and 0.29.8 fixes connections between new and old Tailscale
+  clients.
+- **0.30** (and builds from Headscale's `main`) marks `/api/v1` deprecated in
+  favor of a new `/api/headscale/v0`. It keeps working through 0.32 and is
+  removed in 0.33. Headtower will move to the new API before then.
+- On 0.30, deleting an API key or pre-auth key **revokes** it, and the record is
+  kept until the retention time (7 days by default). Users that sign in with OIDC
+  can't be renamed, since their name comes from the identity provider, so
+  Headtower hides Rename for them.
 
 ## Install and run
 

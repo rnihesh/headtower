@@ -16,6 +16,10 @@
 
 import {
   apiKeys,
+  getServerVersion,
+  isTooOld,
+  isV1Deprecated,
+  type ServerVersion,
   HeadscaleNetworkError,
   HeadscaleParseError,
   HeadscaleRequestError,
@@ -44,7 +48,7 @@ export interface DiagnosticsReport {
   checks: DiagnosticCheck[];
 }
 
-const SUPPORTED_RANGE = "Headscale 0.26 - 0.29";
+const SUPPORTED_RANGE = "Headscale 0.26 - 0.30";
 
 export async function runDiagnostics(): Promise<DiagnosticsReport> {
   const ranAt = new Date().toISOString();
@@ -96,9 +100,12 @@ export async function runDiagnostics(): Promise<DiagnosticsReport> {
   }
   const target: string = hostOf(config.headscale.url);
 
-  // One authenticated probe powers all three signals.
+  // One authenticated probe powers all three signals; the unauthenticated
+  // /version read runs beside it to name the release.
+  const versionPromise = getServerVersion();
   try {
     const list = await apiKeys.list();
+    const version = await versionPromise;
     return {
       ranAt,
       target,
@@ -109,13 +116,7 @@ export async function runDiagnostics(): Promise<DiagnosticsReport> {
           status: "pass",
           detail: `Connected to ${target}.`,
         },
-        {
-          id: "version",
-          label: "Server API version",
-          status: "pass",
-          detail: `Admin API v1 responded as expected (${SUPPORTED_RANGE} compatible).`,
-          hint: "Headscale's admin API exposes no version string; Headtower verifies the v1 contract instead.",
-        },
+        versionCheck(version),
         {
           id: "authorization",
           label: "API key authorized",
@@ -236,6 +237,38 @@ function classifyFailure(err: unknown, target: string): DiagnosticCheck[] {
     skipped("version", "Server API version", "Self-check did not complete."),
     skipped("authorization", "API key authorized", "Self-check did not complete."),
   ];
+}
+
+/** The version row once the v1 API has answered: name the release, flag drift. */
+function versionCheck(version: ServerVersion): DiagnosticCheck {
+  const label = "Server API version";
+  const name = version.dev
+    ? "a development build of Headscale (main)"
+    : version.raw
+      ? `Headscale ${version.raw}`
+      : "Headscale (version not reported)";
+
+  if (isTooOld(version)) {
+    return {
+      id: "version",
+      label,
+      status: "fail",
+      detail: `Connected to ${name}.`,
+      hint: `Headtower supports ${SUPPORTED_RANGE}. Upgrade Headscale one minor release at a time.`,
+    };
+  }
+
+  const check: DiagnosticCheck = {
+    id: "version",
+    label,
+    status: "pass",
+    detail: `Connected to ${name}. Admin API v1 responded as expected.`,
+  };
+  if (isV1Deprecated(version)) {
+    check.hint =
+      "This server marks /api/v1 deprecated (Headscale 0.30+); it keeps working through 0.32 and is removed in 0.33.";
+  }
+  return check;
 }
 
 function skipped(

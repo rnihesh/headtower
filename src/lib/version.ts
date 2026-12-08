@@ -51,6 +51,19 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   return result;
 }
 
+/** True when semver `a` is greater than `b` (prerelease suffixes ignored). */
+function isNewer(a: string, b: string): boolean {
+  const parse = (v: string) =>
+    /^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim())?.slice(1).map(Number) ?? null;
+  const pa = parse(a);
+  const pb = parse(b);
+  if (!pa || !pb) return false;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  }
+  return false;
+}
+
 async function fetchLatest(): Promise<UpdateCheck> {
   const none: UpdateCheck = { available: false, latestVersion: null };
   const controller = new AbortController();
@@ -69,7 +82,9 @@ async function fetchLatest(): Promise<UpdateCheck> {
     // to main (docs included), but the image only rebuilds on source changes -
     // so a sha mismatch fires after any docs edit and cries wolf. The version
     // bumps only on a real release, which is exactly when an update exists.
-    const available = json.version !== APP_VERSION;
+    // Only a strictly newer published version counts; a local build ahead of
+    // the last release (or a malformed string) must not claim an update.
+    const available = isNewer(json.version, APP_VERSION);
     return { available, latestVersion: json.version };
   } catch {
     return none;

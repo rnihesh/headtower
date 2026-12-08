@@ -41,6 +41,11 @@ export interface UserActionsProps {
   ownedNodeCount: number;
   /** Where to send the operator after a successful delete. */
   redirectAfterDelete: string;
+  /**
+   * The user's name comes from an identity provider (OIDC). Headscale 0.30+
+   * refuses to rename such a user, so the Rename action is hidden.
+   */
+  managedByProvider?: boolean;
   /** Extra classes for the trigger button. */
   className?: string;
 }
@@ -60,6 +65,7 @@ export function UserActions({
   name,
   ownedNodeCount,
   redirectAfterDelete,
+  managedByProvider = false,
   className,
 }: UserActionsProps) {
   const [open, setOpen] = React.useState<ActionKind>(null);
@@ -81,16 +87,20 @@ export function UserActions({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
-          <DropdownMenuItem
-            onSelect={(event) => {
-              event.preventDefault();
-              setOpen("rename");
-            }}
-          >
-            <PencilLine className="h-4 w-4" aria-hidden />
-            Rename
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          {!managedByProvider && (
+            <>
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setOpen("rename");
+                }}
+              >
+                <PencilLine className="h-4 w-4" aria-hidden />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem
             destructive
             onSelect={(event) => {

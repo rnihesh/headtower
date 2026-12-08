@@ -204,6 +204,7 @@ function DetailHeader({
               name={user.name}
               ownedNodeCount={ownedNodeCount}
               redirectAfterDelete="/users"
+              managedByProvider={provider === "oidc"}
             />
           )}
           <span className="data text-xs text-ink-faint">#{user.id}</span>

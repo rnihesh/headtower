@@ -9,24 +9,43 @@ import { Callout } from "nextra/components";
 
 Notable changes to Headtower, newest first.
 
-<Callout type="info">
-  Headtower is early. This page is a stub - dated, versioned entries will land
-  here as releases are cut. Until then, treat the docs themselves as the current
-  description of behavior.
-</Callout>
+## 0.3.2 - 2026-12-08
 
-## Unreleased
+- **Fix: OIDC sign-in behind a reverse proxy.** The token exchange sent the
+  internal bind address as `redirect_uri`, so providers like Pocket ID refused
+  it with `invalid_grant`. It now uses the public callback URL.
+- **Headscale 0.30 ready.** Errors from 0.30's new problem responses are shown
+  in full instead of as a bare status. Diagnostics now names the Headscale
+  release it is connected to and notes when `/api/v1` is deprecated (0.30+,
+  removed in 0.33). Rename is hidden for OIDC users, which 0.30 refuses.
+- **Update badge** only lights up for a strictly newer release.
+- **Dependencies.** Next 16.5, React 19.3, Tailwind 4.3.5, lucide 1.88; agent
+  on `tailscale.com` 1.106.4.
 
-- **Foundation.** Design system in place - the schematic operator-console look:
-  graphite ink neutrals, beacon-amber accent, functional status colors, and the
-  hairline grid backdrop.
-- **Machines.** The core node readout, with online state, addresses, tags, and
-  key expiry shown in mono and tabular figures.
-- **Dashboard.** The signature tailnet coverage view - the control tower at
-  center, nodes on range rings, signal strength standing in for connectivity.
-- **Access & ACLs, Routes, Settings, Command palette.** In active development;
-  see [Features](/features) for the current shape of each view.
+## 0.3.1 - 2026-11-03
 
----
+- Machine cards show the OS and client version under the name.
 
-*Versioned entries will appear here once Headtower starts cutting releases.*
+## 0.3.0 - 2026-11-03
+
+- Monochrome redesign: true neutral grays, ink accent, color only for status.
+- Next 16.4, TypeScript 7, oxlint.
+
+## 0.2.1 - 2026-07-14
+
+- Registering a device works on Headscale 0.29 (new auth endpoint, sends the
+  user name).
+
+## 0.2.0 - 2026-07-11
+
+- Move a device to another owner; hover quick actions on machine rows.
+- Machines search and filters by env and labels, CSV export.
+- Dashboard warns when the Headscale API key nears expiry.
+- Keyboard shortcuts overlay, more command palette actions.
+- Audit log: one stable actor per person, mobile cards.
+
+## 0.1.0 - 2026-07-03
+
+- First release: dashboard coverage view, machines, users, access and ACLs,
+  routes, DNS, audit log, settings, browser SSH through the agent, served under
+  `/admin`.

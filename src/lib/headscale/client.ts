@@ -7,7 +7,7 @@
  * (`nodes`, `users`, `pre-auth-keys`, `api-keys`, `routes`, `policy`, `dns`)
  * build on the `request()` helper exported here.
  *
- * Surface map (Headscale 0.26 - 0.29 admin API, prefixed with `${HEADSCALE_URL}`):
+ * Surface map (Headscale 0.26 - 0.30 admin API, prefixed with `${HEADSCALE_URL}`):
  *
  *   nodes        GET    /api/v1/node
  *                GET    /api/v1/node/{id}
@@ -124,20 +124,32 @@ function buildUrl(
   return url.toString();
 }
 
-/** Pulls a human-readable detail + gRPC code out of a gateway error body. */
-function parseErrorBody(body: string): { detail?: string; code?: number } {
+/**
+ * Pulls a human-readable detail + code out of an error body. Handles both the
+ * grpc-gateway envelope of Headscale 0.26 - 0.29 (`{ message, code: number }`)
+ * and the RFC 9457 problem documents 0.30+ answers with
+ * (`{ title, detail, code: "name_taken" }`).
+ */
+function parseErrorBody(body: string): { detail?: string; code?: number | string } {
   if (!body) return {};
   try {
     const parsed: unknown = JSON.parse(body);
     if (parsed && typeof parsed === "object") {
       const obj = parsed as Record<string, unknown>;
       const detail =
-        typeof obj.message === "string"
-          ? obj.message
-          : typeof obj.error === "string"
-            ? obj.error
-            : undefined;
-      const code = typeof obj.code === "number" ? obj.code : undefined;
+        typeof obj.detail === "string" && obj.detail
+          ? obj.detail
+          : typeof obj.message === "string"
+            ? obj.message
+            : typeof obj.error === "string"
+              ? obj.error
+              : typeof obj.title === "string"
+                ? obj.title
+                : undefined;
+      const code =
+        typeof obj.code === "number" || typeof obj.code === "string"
+          ? obj.code
+          : undefined;
       return { detail, code };
     }
   } catch {

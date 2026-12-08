@@ -39,6 +39,13 @@ export {
   type ExpirePreAuthKeyInput,
 } from "./pre-auth-keys";
 export { apiKeys } from "./api-keys";
+export {
+  getServerVersion,
+  isTooOld,
+  isV1Deprecated,
+  parseServerVersion,
+  type ServerVersion,
+} from "./server-version";
 export { routes, type NodeRoutes } from "./routes";
 export { policy } from "./policy";
 export {

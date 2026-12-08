@@ -17,6 +17,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  callbackUrl,
   completeLogin,
   isOidcEnabled,
   LOGIN_TRANSACTION_COOKIES,
@@ -46,7 +47,13 @@ export async function GET(request: NextRequest): Promise<Response> {
     return back(origin, "disabled");
   }
 
-  const currentUrl = new URL(request.url);
+  // openid-client derives the token request's `redirect_uri` from this URL
+  // (minus its query), and the IdP requires it to equal the one sent at
+  // authorization. `request.url` behind the proxy is the internal bind
+  // address (http://0.0.0.0:3000/...), which the IdP rejects with
+  // `invalid_grant`, so rebuild it on the public callback URL.
+  const currentUrl = new URL(callbackUrl(origin));
+  currentUrl.search = new URL(request.url).search;
 
   // The provider may report an error instead of returning a code.
   const providerError = currentUrl.searchParams.get("error");

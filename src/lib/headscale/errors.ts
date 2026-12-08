@@ -55,8 +55,12 @@ export class HeadscaleRequestError extends HeadscaleError {
   readonly url: string;
   /** Raw response body text, for diagnostics. */
   readonly body: string;
-  /** gRPC status code from the gateway error envelope, when present. */
-  readonly code?: number;
+  /**
+   * Error code when the body carries one: a numeric gRPC status from the
+   * 0.26 - 0.29 gateway envelope, or a string problem code (`name_taken`) on
+   * 0.30+.
+   */
+  readonly code?: number | string;
 
   constructor(args: {
     status: number;
@@ -64,7 +68,7 @@ export class HeadscaleRequestError extends HeadscaleError {
     method: string;
     url: string;
     body: string;
-    code?: number;
+    code?: number | string;
     detail?: string;
   }) {
     const suffix = args.detail ? ` - ${args.detail}` : "";

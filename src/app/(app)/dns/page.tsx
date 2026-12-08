@@ -424,4 +424,4 @@ function Unset() {
 }
 
 /** The Headscale version range this page is honest about. */
-const DNS_RANGE = "0.26 - 0.29";
+const DNS_RANGE = "0.26 - 0.30";
