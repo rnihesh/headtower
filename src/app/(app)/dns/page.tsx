@@ -1,9 +1,7 @@
 import { ExternalLink, FileCog, Lock, RefreshCw } from "lucide-react";
-import {
-  dns,
-  type DNSConfig,
-  type DNSExtraRecord,
-} from "@/lib/headscale";
+import { type DNSConfig, type DNSExtraRecord } from "@/lib/headscale";
+import { getAgentDns } from "@/lib/agent";
+import { getConfig } from "@/lib/config";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Chip, Tag } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -25,21 +23,15 @@ export const metadata = {
 };
 
 /**
- * Read the live DNS configuration, or null when it isn't exposed.
+ * Read the live DNS configuration, or null when there's no source for it.
  *
- * Headscale 0.26 - 0.29 serves no DNS over `/api/v1` (`dns.apiAvailable` is
- * `false`), so there is nothing to read at runtime today. When a future release
- * (or a Headtower config-file reader, see `src/lib/config/`) surfaces the
- * `dns:` block, return a populated {@link DNSConfig} here and the read-only
- * readout below renders in place of the config-driven notice. No fabricated
- * values: until then this honestly returns null.
+ * Headscale's REST API serves no DNS in 0.26 - 0.30, but Headscale pushes the
+ * whole `dns:` block to every node. The agent is a node, so its `/dns` is the
+ * configuration actually in force. Without the agent this returns null and the
+ * page explains where DNS lives instead.
  */
-function readDnsConfig(): DNSConfig | null {
-  // Widened to boolean so the reader stays a real branch, not dead code, once a
-  // runtime source exists.
-  const available: boolean = dns.apiAvailable;
-  if (!available) return null;
-  return null;
+async function readDnsConfig(): Promise<DNSConfig | null> {
+  return getAgentDns();
 }
 
 /** The Headscale `dns:` config keys, mapped to our typed {@link DNSConfig}. */
@@ -121,8 +113,9 @@ const EXAMPLE_CONFIG = `dns:
 const HEADSCALE_DNS_DOCS = "https://headscale.net/stable/ref/dns/";
 const CONFIG_PATH = "/etc/headscale/config.yaml";
 
-export default function DnsPage() {
-  const config = readDnsConfig();
+export default async function DnsPage() {
+  const config = await readDnsConfig();
+  const agentOn = getConfig().agent.enabled && getConfig().agent.url !== null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -132,7 +125,7 @@ export default function DnsPage() {
           <span className="inline-flex items-center gap-2.5">
             DNS
             <Chip variant={config ? "online" : "default"} mono>
-              {config ? "active" : "config-file"}
+              {config ? "live" : "config-file"}
             </Chip>
           </span>
         }
@@ -140,13 +133,17 @@ export default function DnsPage() {
       />
 
       {config ? (
-        <DnsReadout config={config} />
+        <>
+          <DnsReadout config={config} />
+          <HowToChange />
+        </>
       ) : (
-        <ConfigDrivenNotice />
+        <>
+          <ConfigDrivenNotice agentOn={agentOn} />
+          <ConfigKeyReference />
+          <ExampleConfig />
+        </>
       )}
-
-      <ConfigKeyReference />
-      <ExampleConfig />
     </div>
   );
 }
@@ -156,7 +153,7 @@ export default function DnsPage() {
  * runtime API to read or change it. Explains where it lives and how changes
  * land, instead of dead editable controls that cannot work.
  */
-function ConfigDrivenNotice() {
+function ConfigDrivenNotice({ agentOn }: { agentOn: boolean }) {
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="grid-field flex items-start gap-4 border-b border-line px-5 py-5">
@@ -189,9 +186,10 @@ function ConfigDrivenNotice() {
           <span className="data text-ink">systemctl restart headscale</span> (or
           restart the container).
         </NoticeRow>
-        <NoticeRow icon={Lock} label="Read-only here">
-          If a future Headscale release exposes these values, Headtower will
-          surface them on this page as a read-only readout.
+        <NoticeRow icon={Lock} label="Live values">
+          {agentOn
+            ? "The agent didn't report DNS. Update it to the latest image to see the values in force here."
+            : "Turn on the agent in Settings to see the values in force here, read straight from the tailnet."}
         </NoticeRow>
         <NoticeRow icon={ExternalLink} label="Reference">
           <a
@@ -356,6 +354,37 @@ function DnsReadout({ config }: { config: DNSConfig }) {
         </ReadoutRow>
       </div>
     </Card>
+  );
+}
+
+/** Where the live values come from and how to change them, kept compact. */
+function HowToChange() {
+  return (
+    <div className="overflow-hidden rounded-card border border-line bg-surface">
+      <div className="flex flex-col divide-y divide-line text-xs">
+        <NoticeRow icon={FileCog} label="Source">
+          Read from the tailnet by the agent: this is what Headscale pushes to
+          every node right now.
+        </NoticeRow>
+        <NoticeRow icon={RefreshCw} label="Change it">
+          Edit <span className="data text-ink">dns:</span> in{" "}
+          <span className="data text-ink">{CONFIG_PATH}</span>, then restart
+          Headscale (<span className="data text-ink">systemctl restart headscale</span>{" "}
+          or the container).
+        </NoticeRow>
+        <NoticeRow icon={ExternalLink} label="Reference">
+          <a
+            href={HEADSCALE_DNS_DOCS}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink"
+          >
+            Headscale DNS reference
+            <ExternalLink className="h-3 w-3" aria-hidden />
+          </a>
+        </NoticeRow>
+      </div>
+    </div>
   );
 }
 

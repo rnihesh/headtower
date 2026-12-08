@@ -71,9 +71,20 @@ export function Input({ className, invalid, mono, ...props }: InputProps) {
 export interface SelectProps extends React.ComponentProps<"select"> {
   invalid?: boolean;
 }
+/**
+ * Width/flex sizing classes belong on the wrapper, not the <select>: the chevron
+ * is positioned against the wrapper, so a narrower select inside a full-width
+ * wrapper would leave the chevron floating off to the right.
+ */
+const WRAPPER_SIZING = /^(?:[a-z0-9]+:)*(?:w-|min-w-|max-w-|flex-|basis-|grow|shrink)/;
+
 export function Select({ className, invalid, children, ...props }: SelectProps) {
+  const tokens = (className ?? "").split(/\s+/).filter(Boolean);
+  const sizing = tokens.filter((t) => WRAPPER_SIZING.test(t));
+  const rest = tokens.filter((t) => !WRAPPER_SIZING.test(t));
+  className = rest.join(" ");
   return (
-    <div className="relative">
+    <div className={cn("relative", sizing)}>
       <select
         aria-invalid={invalid || undefined}
         className={cn(

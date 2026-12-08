@@ -16,28 +16,20 @@ import { getConfig } from "@/lib/config";
 import { listAudit, type AuditEntry } from "@/lib/audit";
 import { sessionCan } from "@/lib/authz";
 import {
-  agentOsLabel,
   toNodeView,
   nowMs,
   ownerLabel,
   relativeTime,
   type NodeView,
-  shortClientVersion,
 } from "@/lib/machines";
 import { cn } from "@/lib/cn";
 import { CoverageView, type CoveragePoint } from "@/components/coverage-view";
 import {
-  BarChart,
-  Donut,
   Sparkline,
   Timeline,
-  type BarDatum,
   type ChartTone,
-  type DonutSlice,
   type TimelineEvent,
 } from "@/components/charts";
-import { OnlineTrend } from "@/components/dashboard/online-trend";
-import { DeviceBreakdown } from "@/components/dashboard/device-breakdown";
 import { ExpiringSoon, type ExpiringItem } from "@/components/dashboard/expiring-soon";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { AgentWidget } from "@/components/dashboard/agent-widget";
@@ -139,85 +131,6 @@ function toAttention(view: NodeView, now: number): AttentionItem | null {
 
 // --- widget data ------------------------------------------------------------
 
-interface Distribution {
-  title: string;
-  slices: DonutSlice[];
-}
-
-/** Top `max` categories by count as un-toned slices, the rest folded to "Other". */
-function topSlices(counts: Map<string, number>, max = 5): DonutSlice[] {
-  const entries = [...counts.entries()].sort(
-    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
-  );
-  const slices: DonutSlice[] = entries
-    .slice(0, max)
-    .map(([label, value]) => ({ label, value }));
-  const other = entries.slice(max).reduce((s, [, v]) => s + v, 0);
-  if (other > 0) slices.push({ label: "Other", value: other, tone: "neutral" });
-  return slices;
-}
-
-/**
- * Device distribution for the platforms donut. Prefers agent-reported operating
- * systems; with no agent enrichment it falls back to how nodes registered, which
- * Headscale always knows - so the widget is populated either way.
- */
-function platformDistribution(views: NodeView[]): Distribution {
-  const os = new Map<string, number>();
-  for (const view of views) {
-    const label = view.agent?.os?.trim();
-    if (label) os.set(label, (os.get(label) ?? 0) + 1);
-  }
-  if (os.size > 0) return { title: "Operating systems", slices: topSlices(os) };
-
-  const reg = new Map<string, number>();
-  for (const view of views) {
-    reg.set(view.registerMethod, (reg.get(view.registerMethod) ?? 0) + 1);
-  }
-  return { title: "Registration", slices: topSlices(reg) };
-}
-
-interface BarWidget {
-  title: string;
-  bars: BarDatum[];
-}
-
-/**
- * Bars for the routing widget. Prefers nodes serving routes (subnet routes plus
- * an exit route), falling back to tag usage, then to nothing - so the widget
- * shows the most operationally interesting thing available.
- */
-function routingBars(views: NodeView[]): BarWidget | null {
-  const routers = views
-    .map((view) => ({
-      name: view.name,
-      count: view.subnetRoutes.length + (view.isExitNode ? 1 : 0),
-    }))
-    .filter((r) => r.count > 0)
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .slice(0, 6);
-  if (routers.length > 0) {
-    return {
-      title: "Routes served",
-      bars: routers.map((r) => ({ label: r.name, value: r.count })),
-    };
-  }
-
-  const tags = new Map<string, number>();
-  for (const view of views) {
-    for (const tag of view.tags) tags.set(tag, (tags.get(tag) ?? 0) + 1);
-  }
-  if (tags.size > 0) {
-    const bars = [...tags.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 6)
-      .map(([label, value]) => ({ label, value }));
-    return { title: "Tag usage", bars };
-  }
-
-  return null;
-}
-
 /** Upcoming (and just-lapsed) key expiries as timeline events, nearest first. */
 function expiryEvents(views: NodeView[], now: number): TimelineEvent[] {
   const events: TimelineEvent[] = [];
@@ -240,39 +153,6 @@ function expiryEvents(views: NodeView[], now: number): TimelineEvent[] {
     });
   }
   return events.sort((a, b) => a.time - b.time).slice(0, MAX_EXPIRY_EVENTS);
-}
-
-/**
- * Agent-reported OS counts, as bar rows (nearest-value `topSlices` also serves
- * a bar chart - both share the same `{ label, value, tone? }` shape). Unlike
- * {@link platformDistribution}, this never falls back to registration method:
- * it exists specifically to show what the agent knows, so an empty result
- * means "no agent data", which the caller renders as its own hint.
- */
-function osBreakdown(views: NodeView[]): BarDatum[] {
-  const counts = new Map<string, number>();
-  for (const view of views) {
-    const label = agentOsLabel(view.agent)?.trim();
-    if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return topSlices(counts, 8);
-}
-
-/** Agent-reported Tailscale/client version counts, as bar rows. */
-function versionBreakdown(views: NodeView[]): BarDatum[] {
-  const counts = new Map<string, number>();
-  for (const view of views) {
-    const label = shortClientVersion(view.agent?.clientVersion);
-    if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return topSlices(counts, 8);
-}
-
-/** The DeviceBreakdown empty-state copy, tailored to why there's nothing to show. */
-function breakdownHint(agentEnabled: boolean, noun: string): string {
-  return agentEnabled
-    ? `No agent-reported ${noun} yet. It appears once a device checks in.`
-    : `Turn on the agent below to see ${noun} here.`;
 }
 
 /**
@@ -590,14 +470,7 @@ export default async function DashboardPage() {
     os: agentOsById.get(n.id),
   }));
 
-  const platforms = platformDistribution(views);
-  const routing = routingBars(views);
   const expiries = expiryEvents(views, now);
-
-  const connectivity: DonutSlice[] = [
-    { label: "Online", value: onlineCount, tone: "online" },
-    { label: "Offline", value: total - onlineCount, tone: "neutral" },
-  ];
 
   const attention = views
     .map((v) => toAttention(v, now))
@@ -605,9 +478,6 @@ export default async function DashboardPage() {
     .sort((a, b) => a.severity - b.severity || a.name.localeCompare(b.name));
   const shown = attention.slice(0, 6);
   const overflow = attention.length - shown.length;
-
-  const osBars = osBreakdown(views);
-  const versionBars = versionBreakdown(views);
 
   // Agent status, recent activity, and Headtower's own control-plane key
   // expiry are all independent of tailnet size, so they're read now that the
@@ -709,105 +579,6 @@ export default async function DashboardPage() {
         />
       ) : (
         <>
-          {/* Widget grid: trend, distributions, routing. */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Widget label="Online over time" className="lg:col-span-2">
-              {hasTrend ? (
-                <OnlineTrend
-                  points={history.map((h) => ({
-                    ts: h.ts,
-                    online: h.online,
-                    total: h.total,
-                  }))}
-                />
-              ) : (
-                <WidgetNote>
-                  Trend appears once Headtower has logged a few snapshots. One is
-                  recorded each visit, at most every 5 minutes.
-                </WidgetNote>
-              )}
-            </Widget>
-
-            <Widget label="Connectivity" bodyClassName="items-center justify-center gap-4">
-              <Donut
-                data={connectivity}
-                size={148}
-                centerValue={total}
-                centerLabel="devices"
-                legend={false}
-                aria-label={`Connectivity: ${onlineCount} online, ${total - onlineCount} offline`}
-              />
-              {/* Own legend, in place of Donut's, so each segment deep-links
-                  to its slice of the machines list. */}
-              <ul className="flex min-w-0 flex-col gap-1.5">
-                {connectivity.map((slice) => (
-                  <li key={slice.label}>
-                    <Link
-                      href={`/machines?status=${slice.label === "Online" ? "online" : "offline"}`}
-                      className="flex items-center gap-2 rounded-control px-1.5 py-1 text-xs transition-colors hover:bg-surface-2/60"
-                    >
-                      <span
-                        className={cn(
-                          "h-2 w-2 shrink-0 rounded-[2px]",
-                          slice.tone === "online" ? "bg-online-500" : "bg-ink/50",
-                        )}
-                        aria-hidden
-                      />
-                      <span className="truncate text-ink-muted">{slice.label}</span>
-                      <span className="data ml-auto pl-3 text-ink">{slice.value}</span>
-                      <span className="data w-9 text-right text-ink-faint">
-                        {total > 0 ? `${Math.round((slice.value / total) * 100)}%` : "-"}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Widget>
-
-            <Widget label={platforms.title} bodyClassName="items-center justify-center">
-              {platforms.slices.length > 0 ? (
-                <Donut
-                  data={platforms.slices}
-                  size={148}
-                  centerLabel="devices"
-                />
-              ) : (
-                <WidgetNote>No device platform data.</WidgetNote>
-              )}
-            </Widget>
-
-            <Widget
-              label={routing?.title ?? "Routing"}
-              className="lg:col-span-2"
-              bodyClassName="justify-center"
-            >
-              {routing ? (
-                <BarChart orientation="horizontal" data={routing.bars} />
-              ) : (
-                <WidgetNote>
-                  No subnet routes, exit nodes, or tags in use yet.
-                </WidgetNote>
-              )}
-            </Widget>
-          </div>
-
-          {/* Agent-reported device mix, degrading to a hint when the agent is
-              off or hasn't reported in yet. */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Widget label="Operating systems">
-              <DeviceBreakdown
-                bars={osBars}
-                emptyHint={breakdownHint(agentConfig.enabled, "operating systems")}
-              />
-            </Widget>
-            <Widget label="Client versions">
-              <DeviceBreakdown
-                bars={versionBars}
-                emptyHint={breakdownHint(agentConfig.enabled, "client versions")}
-              />
-            </Widget>
-          </div>
-
           {/* Upcoming key expiries. */}
           <Widget label="Key expiry">
             {expiries.length > 0 ? (

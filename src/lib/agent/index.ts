@@ -18,6 +18,7 @@
 import { getConfig } from "@/lib/config";
 import { mintAgentToken } from "./token";
 import type { AgentPeer, AgentPeerIndex } from "./types";
+import type { DNSConfig } from "@/lib/headscale/dns";
 
 export type { AgentPeer, AgentPeerIndex } from "./types";
 
@@ -211,6 +212,66 @@ export interface AgentHealth {
   service?: string;
   latencyMs?: number;
   error?: string;
+}
+
+/**
+ * Read the tailnet's live DNS configuration through the agent. Headscale
+ * 0.26 - 0.29 serves no DNS over its REST API, but it pushes the whole `dns:`
+ * block to every node, and the agent is a node, so its `/dns` reports the
+ * values actually in force. Null when the agent is off, unreachable, or too old
+ * to have the endpoint (404). Never throws.
+ */
+export async function getAgentDns(): Promise<DNSConfig | null> {
+  const base = agentBaseUrl();
+  if (!base) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AGENT_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${base}/dns`, {
+      headers: { Accept: "application/json", ...agentAuthHeaders() },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const json: unknown = await response.json();
+    if (!json || typeof json !== "object") return null;
+    const body = json as Record<string, unknown>;
+
+    const split: Record<string, string[]> = {};
+    if (body.splitDNS && typeof body.splitDNS === "object") {
+      for (const [domain, resolvers] of Object.entries(
+        body.splitDNS as Record<string, unknown>,
+      )) {
+        split[domain] = asStringArray(resolvers);
+      }
+    }
+    const records = Array.isArray(body.extraRecords)
+      ? body.extraRecords.flatMap((raw) => {
+          if (!raw || typeof raw !== "object") return [];
+          const r = raw as Record<string, unknown>;
+          const name = asString(r.name);
+          const value = asString(r.value);
+          if (!name || !value) return [];
+          return [{ name, type: asString(r.type) ?? "A", value }];
+        })
+      : [];
+
+    return {
+      magicDns: body.magicDNS === true,
+      baseDomain: asString(body.baseDomain) ?? "",
+      nameservers: asStringArray(body.nameservers),
+      splitDns: split,
+      searchDomains: asStringArray(body.searchDomains),
+      extraRecords: records,
+      overrideLocalDns: body.overrideLocalDNS === true,
+      collectedAt: asString(body.collectedAt),
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

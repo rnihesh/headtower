@@ -10,7 +10,7 @@
  *
  * This is a client leaf for exactly one reason: the toggle needs to call a
  * Server Action from a click handler. Everything else here is a server-computed
- * readout, same contract as `DeviceBreakdown` / `ExpiringSoon` / `RecentActivity`.
+ * readout, same contract as `ExpiringSoon` / `RecentActivity`.
  */
 import * as React from "react";
 import { Loader2, TriangleAlert } from "lucide-react";

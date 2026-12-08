@@ -9,6 +9,20 @@ import { Callout } from "nextra/components";
 
 Notable changes to Headtower, newest first.
 
+## Unreleased
+
+- **Leaner dashboard.** Removed the online-over-time, connectivity, operating
+  system, routes served and client version charts. The coverage view already
+  shows the OS mix and online state.
+- **Live DNS.** The DNS page shows the configuration actually in force
+  (MagicDNS, base domain, nameservers, split DNS, search domains, extra
+  records), read from the tailnet by the agent's new `/dns` endpoint.
+  Without the agent it explains where DNS lives, as before.
+- **Fix:** dropdown chevrons sat outside narrow selects (members role picker).
+- **Fix:** the Access test form's arrow, port, protocol and Evaluate button now
+  line up with their inputs.
+- **Screenshots** retaken with demo data on the current design.
+
 ## 0.3.2 - 2026-12-08
 
 - **Fix: OIDC sign-in behind a reverse proxy.** The token exchange sent the

@@ -181,6 +181,103 @@ func (t *tailnet) peerHostinfo(ctx context.Context, nodeKey key.NodePublic) (tsV
 	return hi.IPNVersion(), hi.OSVersion()
 }
 
+// dnsRecord is one static MagicDNS record (dns.extra_records in Headscale).
+type dnsRecord struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+// dnsResponse is the body returned by GET /dns: the DNS configuration the
+// control plane pushes to this node, which is the tailnet's effective
+// `dns:` block. Headscale 0.26 - 0.29 has no REST endpoint for it, but every
+// node receives it in its network map.
+type dnsResponse struct {
+	CollectedAt string   `json:"collectedAt"`
+	MagicDNS    bool     `json:"magicDNS"`
+	BaseDomain  string   `json:"baseDomain"`
+	Nameservers []string `json:"nameservers"`
+	// OverrideLocalDNS is true when the global nameservers replace a node's
+	// own resolvers (sent as Resolvers) rather than backing them up (sent as
+	// FallbackResolvers), i.e. Headscale's dns.override_local_dns.
+	OverrideLocalDNS bool                `json:"overrideLocalDNS"`
+	SplitDNS         map[string][]string `json:"splitDNS"`
+	SearchDomains    []string            `json:"searchDomains"`
+	ExtraRecords     []dnsRecord         `json:"extraRecords"`
+	CertDomains      []string            `json:"certDomains"`
+}
+
+// DNS reads the control-pushed DNS config plus the tailnet's MagicDNS state.
+func (t *tailnet) DNS(ctx context.Context) (*dnsResponse, error) {
+	cfg, err := t.lc.DNSConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
+	status, err := t.lc.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := &dnsResponse{
+		CollectedAt:   time.Now().UTC().Format(time.RFC3339),
+		MagicDNS:      cfg.Proxied,
+		Nameservers:   []string{},
+		SplitDNS:      map[string][]string{},
+		SearchDomains: append([]string{}, cfg.Domains...),
+		ExtraRecords:  []dnsRecord{},
+		CertDomains:   append([]string{}, cfg.CertDomains...),
+	}
+	if status.CurrentTailnet != nil {
+		resp.BaseDomain = status.CurrentTailnet.MagicDNSSuffix
+		resp.MagicDNS = resp.MagicDNS || status.CurrentTailnet.MagicDNSEnabled
+	}
+	for _, r := range cfg.Resolvers {
+		if r != nil && r.Addr != "" {
+			resp.Nameservers = append(resp.Nameservers, r.Addr)
+		}
+	}
+	resp.OverrideLocalDNS = len(resp.Nameservers) > 0
+	for _, r := range cfg.FallbackResolvers {
+		if r != nil && r.Addr != "" {
+			resp.Nameservers = append(resp.Nameservers, r.Addr)
+		}
+	}
+	for suffix, resolvers := range cfg.Routes {
+		suffix = strings.TrimSuffix(suffix, ".")
+		// Headscale adds a route for the base domain (and its reverse zones)
+		// with no resolvers so MagicDNS answers them; those aren't split DNS.
+		if len(resolvers) == 0 {
+			continue
+		}
+		addrs := make([]string, 0, len(resolvers))
+		for _, r := range resolvers {
+			if r != nil && r.Addr != "" {
+				addrs = append(addrs, r.Addr)
+			}
+		}
+		resp.SplitDNS[suffix] = addrs
+	}
+	for _, rec := range cfg.ExtraRecords {
+		typ := rec.Type
+		if typ == "" {
+			typ = "A"
+			if ip, err := netip.ParseAddr(rec.Value); err == nil && ip.Is6() {
+				typ = "AAAA"
+			}
+		}
+		resp.ExtraRecords = append(resp.ExtraRecords, dnsRecord{
+			Name:  strings.TrimSuffix(rec.Name, "."),
+			Type:  typ,
+			Value: rec.Value,
+		})
+	}
+	sort.Strings(resp.SearchDomains)
+	sort.Slice(resp.ExtraRecords, func(i, j int) bool {
+		return resp.ExtraRecords[i].Name < resp.ExtraRecords[j].Name
+	})
+	return resp, nil
+}
+
 func addrsToStrings(addrs []netip.Addr) []string {
 	out := make([]string, 0, len(addrs))
 	for _, a := range addrs {

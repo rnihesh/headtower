@@ -18,6 +18,9 @@ func newRouter(t *tailnet, cfg config) http.Handler {
 	// /peers requires a bearer token when a shared secret is configured; with
 	// none it stays open (mirrors the /ssh bridge's opt-in posture).
 	mux.HandleFunc("GET /peers", handlePeers(t, cfg.SSHSecret))
+	// /dns reports the tailnet's DNS config as pushed to this node. Same
+	// read-only sensitivity as /peers, so it takes the same "peers" token.
+	mux.HandleFunc("GET /dns", handleDNS(t, cfg.SSHSecret))
 	// /ssh is opt-in: with no secret configured the handler refuses with 503.
 	mux.HandleFunc("GET /ssh", handleSSH(t, cfg.SSHSecret))
 	return logRequests(mux)
@@ -60,6 +63,24 @@ func handlePeers(t *tailnet, secret string) http.HandlerFunc {
 		resp, err := t.Peers(r.Context())
 		if err != nil {
 			writeError(w, http.StatusBadGateway, "could not read tailnet status: "+err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
+	}
+}
+
+// handleDNS reports the DNS configuration the control plane pushes to nodes.
+func handleDNS(t *tailnet, secret string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if secret != "" {
+			if err := verifyPeersToken(bearerToken(r), secret); err != nil {
+				writeError(w, http.StatusUnauthorized, "dns token rejected: "+err.Error())
+				return
+			}
+		}
+		resp, err := t.DNS(r.Context())
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "could not read DNS config: "+err.Error())
 			return
 		}
 		writeJSON(w, http.StatusOK, resp)

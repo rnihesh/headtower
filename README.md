@@ -37,12 +37,12 @@ More in the [full screenshot gallery](https://headtower.niheshr.com/screenshots)
 - Rename, tag, expire, or delete a node inline, no CLI.
 
 **Dashboard**
-- A live coverage view grouped by OS, an online-over-time graph, OS/version breakdowns, expiring-key warnings, a recent-activity feed, and an agent health widget.
+- A live coverage view grouped by OS, status readouts, key expiry and expiring-key warnings, a recent-activity feed, and an agent health widget.
 
 **Access, Routes, DNS**
 - A visual ACL/policy editor with a lossless JSON round-trip.
 - Subnet and exit-node route approvals.
-- DNS is read-only by design: Headscale's REST API exposes no DNS endpoints in this version range, so Headtower reports the server config faithfully rather than showing controls that can't take effect.
+- DNS shows the live config in force (MagicDNS, base domain, nameservers, split DNS, search domains, extra records), read from the tailnet by the agent. Headscale's REST API has no DNS endpoints, so it's read-only: change it in the Headscale config file.
 
 **Identity and access**
 - Operator mode (no sign-in) or single sign-on, your choice.

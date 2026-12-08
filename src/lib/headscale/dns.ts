@@ -49,6 +49,8 @@ export interface DNSConfig {
   extraRecords: DNSExtraRecord[];
   /** Whether Headscale overrides a node's local DNS configuration. */
   overrideLocalDns: boolean;
+  /** When the values were read (RFC 3339), if they came from a live source. */
+  collectedAt?: string | null;
 }
 
 export const dns = {

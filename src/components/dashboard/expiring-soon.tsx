@@ -3,7 +3,7 @@
  * expiry within the dashboard's short lookahead window: node keys and pre-auth
  * keys alike, since both need an operator to renew or mint a replacement. Page.tsx
  * does the classification (which items qualify, sorted nearest-first); this stays
- * a plain content component, matching how `OnlineTrend` and `DeviceBreakdown`
+ * a plain content component, matching how `RecentActivity` and `AgentWidget`
  * take pre-computed data.
  *
  * Intended to sit inside the dashboard's own `Widget` wrapper (padded body), so

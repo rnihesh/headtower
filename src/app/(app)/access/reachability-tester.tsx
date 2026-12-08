@@ -95,7 +95,9 @@ export function ReachabilityTester({
               aria-label="Source selector"
             />
           </Field>
-          <div className="hidden items-end justify-center pb-2.5 sm:flex">
+          {/* Sits on the input line (label + gap = 22px down), not the
+              field's bottom edge, so helper text below can't push it off. */}
+          <div className="hidden h-9 items-center justify-center sm:mt-[22px] sm:flex">
             <ArrowRight className="h-4 w-4 text-ink-faint" aria-hidden />
           </div>
           <Field label="Destination" description="Where the traffic is headed.">
@@ -109,7 +111,7 @@ export function ReachabilityTester({
             />
           </Field>
         </div>
-        <div className="mt-3 grid items-end gap-3 sm:grid-cols-[8rem_10rem_1fr]">
+        <div className="mt-3 grid items-start gap-3 sm:grid-cols-[8rem_10rem_1fr]">
           <Field label="Port" description="Optional.">
             <Input
               mono
@@ -132,7 +134,7 @@ export function ReachabilityTester({
               <option value="icmp">icmp</option>
             </Select>
           </Field>
-          <div className="flex justify-end">
+          <div className="flex justify-end sm:mt-[22px]">
             <Button variant="solid" onClick={run} disabled={!canRun}>
               <Play className="h-3.5 w-3.5" aria-hidden />
               {pending ? "Evaluating…" : "Evaluate"}
